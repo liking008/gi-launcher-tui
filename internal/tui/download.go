@@ -643,7 +643,7 @@ func (m *model) startSophonDownload() tea.Cmd {
 		idx := sophon.BuildContentIndexFromManifests(installDir)
 		// Also reuse shared resources from the other server family's data
 		// folder if it is present (avoids re-downloading shared content).
-		altRoot := altDataFolderPath(installDir, target)
+		altRoot := altDataFolderPath(installDir, target, backupRoot)
 
 		allOK := true
 		for _, c := range comps {
@@ -845,17 +845,30 @@ func manifestPaths(installDir string) map[string]bool {
 
 // altDataFolderPath returns the path to the other server family's data folder
 // if it exists in the install dir (e.g. GenshinImpact_Data when targeting CN).
-func altDataFolderPath(installDir string, target edition.Edition) string {
+// altDataFolderPath returns the other server family's data folder to reuse
+// content from: first the one inside the install dir, otherwise the copy kept
+// in backupRoot/<DataFolder>/<DataFolder> (so switching back to a server reuses
+// the 100GB+ backup instead of re-downloading it).
+func altDataFolderPath(installDir string, target edition.Edition, backupRoot string) string {
 	for _, e := range edition.All() {
 		if e.Key == target.Key || e.DataFolder == target.DataFolder {
 			continue
 		}
-		p := filepath.Join(installDir, e.DataFolder)
-		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+		if p := filepath.Join(installDir, e.DataFolder); isDir(p) {
 			return p
+		}
+		if backupRoot != "" {
+			if p := filepath.Join(backupRoot, e.DataFolder, e.DataFolder); isDir(p) {
+				return p
+			}
 		}
 	}
 	return ""
+}
+
+func isDir(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.IsDir()
 }
 
 // ensurePCSDK keeps the Bilibili-only PCGameSDK.dll in sync:

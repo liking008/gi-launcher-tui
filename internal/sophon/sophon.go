@@ -235,14 +235,18 @@ func DownloadAssets(ctx context.Context, hc *http.Client, comp *Component, insta
 				}
 			}
 		}
-		// 2) Reuse from the other server family by relative path + MD5.
-		if opts.ReuseAltRoot != "" && a.HashMD5 != "" {
-			if cand := altCounterpart(opts.ReuseAltRoot, a.Path, dest); cand != "" &&
-				md5File(cand) == strings.ToLower(a.HashMD5) {
-				if copyFile(cand, dest) == nil {
-					written += a.Size
-					report()
-					continue
+		// 2) Reuse from the other server family (or its backup) by relative
+		// path. A size match is trusted for speed: the alternate folder is
+		// normally the same version, and hashing every candidate would mean
+		// hashing 100GB+ on each switch.
+		if opts.ReuseAltRoot != "" {
+			if cand := altCounterpart(opts.ReuseAltRoot, a.Path, dest); cand != "" {
+				if fileSize(cand) == a.Size || (a.HashMD5 != "" && md5File(cand) == strings.ToLower(a.HashMD5)) {
+					if copyFile(cand, dest) == nil {
+						written += a.Size
+						report()
+						continue
+					}
 				}
 			}
 		}
