@@ -13,7 +13,7 @@ provides=('gi-launcher-tui')
 conflicts=()
 options=('!debug' 'strip')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('893fad114176df3c2de293a8e0497c02ed80b19f8faef4f82c17e53e75c1558c')
 
 build() {
   cd "$pkgname-$pkgver"

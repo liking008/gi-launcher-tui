@@ -11,6 +11,6 @@ pkgbase = gi-launcher-tui
 	options = !debug
 	options = strip
 	source = gi-launcher-tui-0.1.12.tar.gz::https://github.com/liking008/gi-launcher-tui/archive/refs/tags/v0.1.12.tar.gz
-	sha256sums = SKIP
+	sha256sums = 893fad114176df3c2de293a8e0497c02ed80b19f8faef4f82c17e53e75c1558c
 
 pkgname = gi-launcher-tui
