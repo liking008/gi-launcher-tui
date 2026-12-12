@@ -18,6 +18,9 @@ const (
 	AudioPrefix = "Audio_"
 	// PCSDK is the account plugin file only present on the Bilibili client.
 	PCSDK = "YuanShen_Data/Plugins/PCGameSDK.dll"
+	// BLPlatform is the Bilibili platform directory; its presence makes the
+	// client show the Bilibili login even on other servers.
+	BLPlatform = "YuanShen_Data/Plugins/BLPlatform64"
 )
 
 // Game inspects and manages a single Genshin Impact installation.
@@ -299,31 +302,47 @@ func RestoreFromBackup(dir string, target edition.Edition, backupRoot string) (b
 // plugin dir is created for a later download); otherwise it is moved into the
 // backup folder.
 func ManagePCSDK(dir string, target edition.Edition, backupRoot string) error {
-	sdkRel := filepath.FromSlash(PCSDK) // YuanShen_Data/Plugins/PCGameSDK.dll
-	sdk := filepath.Join(dir, sdkRel)
-	backupDir := filepath.Join(backupRoot, filepath.Dir(sdkRel))
-	backupDLL := filepath.Join(backupDir, "PCGameSDK.dll")
+	// The Bilibili SDK is the dll plus the BLPlatform64 directory; both must be
+	// present on B服 and absent elsewhere (otherwise the client shows the
+	// Bilibili login on 官服/国际服).
+	rels := []string{PCSDK, BLPlatform}
 
 	if target.NeedsSDK {
-		if _, err := os.Stat(backupDLL); err == nil {
-			if err := os.MkdirAll(filepath.Dir(sdk), 0o755); err != nil {
-				return err
+		for _, rel := range rels {
+			src := filepath.Join(dir, filepath.FromSlash(rel))
+			bdir := filepath.Join(backupRoot, filepath.FromSlash(filepath.Dir(rel)))
+			bk := filepath.Join(bdir, filepath.Base(rel))
+			if _, err := os.Stat(bk); err == nil {
+				if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+					return err
+				}
+				_ = os.RemoveAll(src)
+				if err := os.Rename(bk, src); err != nil {
+					return err
+				}
 			}
-			return os.Rename(backupDLL, sdk)
 		}
-		// Not backed up yet -> create the plugin dir (dll comes via download).
-		return os.MkdirAll(filepath.Dir(sdk), 0o755)
+		// Ensure the plugin dir exists; missing pieces come via download.
+		return os.MkdirAll(filepath.Join(dir, "YuanShen_Data", "Plugins"), 0o755)
 	}
 
 	// Other servers don't need the Bilibili SDK -> move it into backup.
-	if _, err := os.Stat(sdk); err != nil {
-		return nil
+	for _, rel := range rels {
+		src := filepath.Join(dir, filepath.FromSlash(rel))
+		if _, err := os.Stat(src); err != nil {
+			continue
+		}
+		bdir := filepath.Join(backupRoot, filepath.FromSlash(filepath.Dir(rel)))
+		if err := os.MkdirAll(bdir, 0o755); err != nil {
+			return err
+		}
+		bk := filepath.Join(bdir, filepath.Base(rel))
+		_ = os.RemoveAll(bk)
+		if err := os.Rename(src, bk); err != nil {
+			return err
+		}
 	}
-	if err := os.MkdirAll(backupDir, 0o755); err != nil {
-		return err
-	}
-	_ = os.Remove(backupDLL)
-	return os.Rename(sdk, backupDLL)
+	return nil
 }
 
 // CleanObsolete moves files inside the active data folder that are not listed
@@ -350,7 +369,10 @@ func CleanObsolete(dir string, target edition.Edition, backupRoot string, wanted
 			return nil
 		}
 		relSlash := filepath.ToSlash(rel)
-		if wanted[relSlash] || hasSegment(relSlash, "Persistent") {
+		// Never touch runtime-generated state: Persistent holds saves, and
+		// SDKCaches holds the HoYoPass login session (removing it forces a
+		// re-login after every server/version switch).
+		if wanted[relSlash] || hasSegment(relSlash, "Persistent") || hasSegment(relSlash, "SDKCaches") {
 			return nil
 		}
 		dest := filepath.Join(backupRoot, target.DataFolder, "obsolete", filepath.FromSlash(relSlash))

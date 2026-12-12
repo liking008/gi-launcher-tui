@@ -50,6 +50,9 @@ func (m *model) updateAccounts(msg tea.Msg) tea.Cmd {
 		// save the currently-logged-in account (from the prefix registry)
 		// as a new profile record.
 		return m.saveCurrentAccount()
+	case "r":
+		// refresh the selected record with the current live login.
+		return m.refreshSelectedAccount()
 	case "e":
 		return m.beginEditAccount()
 	case "d":
@@ -103,6 +106,60 @@ func (m *model) saveCurrentAccount() tea.Cmd {
 			return errMsg{err: err}
 		}
 		return errMsg{err: fmt.Errorf("已保存当前账号为 %s，按 e 可修改标签", name)}
+	}
+}
+
+// captureActiveLogin saves the current live login into the active account
+// record (called when the game exits), so the saved session stays current and
+// survives switching servers/versions.
+func (m *model) captureActiveLogin() tea.Cmd {
+	if !m.cfg.AutoSaveLogin {
+		return nil
+	}
+	name := m.cfg.ActiveAccount
+	if name == "" {
+		return nil
+	}
+	p, ok := m.acc.Get(name)
+	if !ok {
+		return nil
+	}
+	return func() tea.Msg {
+		prefix, key, value, err := m.registryTarget()
+		if err != nil {
+			return nil
+		}
+		blob, ok := account.ReadRegistryBinary(m.wineBinary(), prefix, key, value)
+		if !ok || blob == p.MihoyoSDK {
+			return nil
+		}
+		p.MihoyoSDK = blob
+		_ = m.acc.Upsert(p)
+		return nil
+	}
+}
+
+// refreshSelectedAccount re-reads the current live login from the prefix and
+// overwrites the selected record with it (so the saved session stays current).
+func (m *model) refreshSelectedAccount() tea.Cmd {
+	p, ok := m.selectedProfile()
+	if !ok {
+		return nil
+	}
+	return func() tea.Msg {
+		prefix, key, value, err := m.registryTarget()
+		if err != nil {
+			return errMsg{err: err}
+		}
+		blob, ok := account.ReadRegistryBinary(m.wineBinary(), prefix, key, value)
+		if !ok {
+			return errMsg{err: fmt.Errorf("当前 prefix 未检测到登录数据，请先登录游戏")}
+		}
+		p.MihoyoSDK = blob
+		if err := m.acc.Upsert(p); err != nil {
+			return errMsg{err: err}
+		}
+		return errMsg{err: fmt.Errorf("已刷新账号 %s 的登录记录", p.Name)}
 	}
 }
 
@@ -215,7 +272,7 @@ func (m *model) viewAccounts() string {
 		b.WriteString("     " + m.accInput.View() + "\n")
 		b.WriteString("     " + hintStyle("输入标签 · enter 保存 · esc 取消") + "\n")
 	} else {
-		b.WriteString("\n" + hintStyle("↑/↓ 选择账号 · enter 应用 · a 保存当前账号 · e 改标签 · d 删除 · esc 返回"))
+		b.WriteString("\n" + hintStyle("↑/↓ 选择账号 · enter 应用 · a 保存当前账号 · r 刷新所选记录 · e 改标签 · d 删除 · esc 返回"))
 	}
 	if m.err != nil {
 		b.WriteString("\n" + errStyle(m.err.Error()) + "\n")

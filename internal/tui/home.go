@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -27,6 +29,11 @@ func (m *model) updateHome(msg tea.Msg) tea.Cmd {
 func (m *model) goMenu(key string) tea.Cmd {
 	switch key {
 	case "launch":
+		// Don't launch while a version/server switch is still moving files.
+		if m.tidyRunning {
+			m.err = fmt.Errorf("正在整理/切换文件，请等整理完成后再启动")
+			return nil
+		}
 		m.launching = true
 		m.launchExited = false
 		m.launchMsg = "正在初始化 wine prefix（首次需 1-2 分钟）..."

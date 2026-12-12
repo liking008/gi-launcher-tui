@@ -49,6 +49,22 @@ go build -o gi-launcher-tui .
 
 你也可以从 GitHub Releases 直接下载已构建的静态可执行文件。
 
+## 命令行参数
+
+```bash
+gi-launcher-tui                      # 打开 TUI
+gi-launcher-tui --version            # 显示版本
+gi-launcher-tui --help               # 显示帮助
+gi-launcher-tui --config /path/config.json
+gi-launcher-tui --game-dir "/path/Genshin Impact Game" --edition oversea
+gi-launcher-tui --auto-save=false
+```
+
+- `--config <path>`：配置文件路径（等价于环境变量 `GIH_LANCHER_CONFIG`）
+- `--game-dir <path>`：覆盖游戏安装目录（仅本次运行）
+- `--edition <key>`：覆盖服务器 `official_cn` / `bilibili` / `oversea`（仅本次运行）
+- `--auto-save[=true|false]`：游戏退出时是否自动保存登录记录（默认开，也可在设置页按 `a` 切换）
+
 ## Arch Linux 安装 / 打包
 
 仓库自带 `PKGBUILD`、`.desktop` 桌面项和 SVG 图标，可直接用 `makepkg` 构建标准 pacman 包：
@@ -74,7 +90,7 @@ makepkg -si          # 构建并安装
 - 下载页：`d` 开始下载 · `t` 整理 · `r` 重新获取
 - 校验页：`v` 重新校验（完整 MD5）· `d` 只下载本次校验标记的缺失/损坏文件（自动开始修复）
 - 账号页：`↑/↓` 选择账号 · `enter` 应用 · `a` 保存当前账号 · `e` 改标签 · `d` 删除
-- 设置页：`enter` 编辑路径 · `s` 保存
+- 设置页：`enter` 编辑路径 · `a` 切换自动保存登录 · `s` 保存
 
 > 校验页做完完整 MD5 校验后，按 `d` 会带着这次的校验结果进入下载页，只下载那些缺失/大小不符/损坏的文件（不会重新扫描整个安装目录）。
 

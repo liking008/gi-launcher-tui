@@ -876,44 +876,60 @@ func isDir(p string) bool {
 //     SDK package when there is no backup.
 //   - other servers: move the dll into backup so it can be restored later.
 func (m *model) ensurePCSDK(installDir string, target edition.Edition, backupRoot string) error {
-	sdk := filepath.Join(installDir, filepath.FromSlash(game.PCSDK))
-	backupDLL := filepath.Join(backupRoot, filepath.Dir(filepath.FromSlash(game.PCSDK)), "PCGameSDK.dll")
-	// The full Bilibili SDK also ships BLPlatform64 (browser platform).
-	fullSDK := filepath.Join(installDir, "YuanShen_Data", "Plugins", "BLPlatform64")
-	fullOK := func() bool {
-		_, e1 := os.Stat(sdk)
-		_, e2 := os.Stat(fullSDK)
-		return e1 == nil && e2 == nil
+	rels := []string{game.PCSDK, game.BLPlatform}
+	backupPlugins := filepath.Join(backupRoot, "YuanShen_Data", "Plugins")
+	present := func() bool {
+		for _, rel := range rels {
+			if _, err := os.Stat(filepath.Join(installDir, filepath.FromSlash(rel))); err != nil {
+				return false
+			}
+		}
+		return true
 	}
 
 	if target.NeedsSDK {
-		if fullOK() {
-			return nil // complete SDK already extracted
+		if present() {
+			return nil // complete SDK already in place
 		}
-		// Restore the dll from backup first (fast).
-		if _, err := os.Stat(backupDLL); err == nil {
-			if err := os.MkdirAll(filepath.Dir(sdk), 0o755); err != nil {
+		// Restore whatever is in backup first (fast, no download).
+		for _, rel := range rels {
+			src := filepath.Join(installDir, filepath.FromSlash(rel))
+			bk := filepath.Join(backupPlugins, filepath.Base(rel))
+			if _, err := os.Stat(bk); err != nil {
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
 				return err
 			}
-			if err := os.Rename(backupDLL, sdk); err != nil {
+			_ = os.RemoveAll(src)
+			if err := os.Rename(bk, src); err != nil {
 				return err
 			}
-			if fullOK() {
-				return nil
-			}
+		}
+		if present() {
+			return nil
 		}
 		// Ensure the FULL SDK package is extracted (reuses the cached zip,
 		// only downloads when there is no valid cache).
 		return m.downloadPCSDK(installDir)
 	}
 
-	// Other servers don't need the Bilibili SDK -> keep it in backup.
-	if _, err := os.Stat(sdk); err == nil {
-		if err := os.MkdirAll(filepath.Dir(backupDLL), 0o755); err != nil {
+	// Other servers don't need the Bilibili SDK -> move the dll AND the
+	// BLPlatform64 directory into backup, otherwise the client still shows the
+	// Bilibili login (and quits).
+	for _, rel := range rels {
+		src := filepath.Join(installDir, filepath.FromSlash(rel))
+		if _, err := os.Stat(src); err != nil {
+			continue
+		}
+		if err := os.MkdirAll(backupPlugins, 0o755); err != nil {
 			return err
 		}
-		_ = os.Remove(backupDLL)
-		return os.Rename(sdk, backupDLL)
+		bk := filepath.Join(backupPlugins, filepath.Base(rel))
+		_ = os.RemoveAll(bk)
+		if err := os.Rename(src, bk); err != nil {
+			return err
+		}
 	}
 	return nil
 }

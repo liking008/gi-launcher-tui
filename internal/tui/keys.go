@@ -256,6 +256,7 @@ func (m *model) launchGame() tea.Cmd {
 // previous launch attempts that can block a new launch.
 func killStaleGameProcesses() {
 	patterns := []string{"lutris run", "YuanShen.exe", "GenshinImpact.exe"}
+	var pids []int
 	for _, pat := range patterns {
 		out, err := exec.Command("pgrep", "-f", pat).Output()
 		if err != nil {
@@ -263,10 +264,24 @@ func killStaleGameProcesses() {
 		}
 		for _, f := range strings.Fields(string(out)) {
 			if pid, err := strconv.Atoi(f); err == nil && pid > 1 {
-				if p, err := os.FindProcess(pid); err == nil {
-					_ = p.Kill()
-				}
+				pids = append(pids, pid)
 			}
+		}
+	}
+	if len(pids) == 0 {
+		return
+	}
+	// Ask gracefully first so wine can flush its registry (keeps the login),
+	// then force-kill anything still alive.
+	for _, pid := range pids {
+		if p, err := os.FindProcess(pid); err == nil {
+			_ = p.Signal(syscall.SIGTERM)
+		}
+	}
+	time.Sleep(2 * time.Second)
+	for _, pid := range pids {
+		if p, err := os.FindProcess(pid); err == nil {
+			_ = p.Kill()
 		}
 	}
 }

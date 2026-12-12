@@ -35,18 +35,22 @@ type Config struct {
 	ToolsDir string `json:"tools_dir"`
 	// WinePrefix is the wine/proton prefix used to launch the game.
 	WinePrefix string `json:"wine_prefix"`
+	// AutoSaveLogin saves the current login into the active account record when
+	// the game exits, so it survives server/version switches.
+	AutoSaveLogin bool `json:"auto_save_login"`
 }
 
 func Default() *Config {
 	return &Config{
-		GameDir:     defaultGameDir,
-		DownloadDir: filepath.Join(os.Getenv("HOME"), ".cache", "gi-launcher", "downloads"),
-		VersionDir:  filepath.Join(os.Getenv("HOME"), ".local", "share", "gi-launcher", "versions"),
-		VoicePacks:  []string{"zh-cn"},
-		Concurrency: 4,
-		Edition:     "official_cn",
-		ToolsDir:    filepath.Join(os.Getenv("HOME"), ".cache", "gi-launcher", "tools"),
-		WinePrefix:  filepath.Join(os.Getenv("HOME"), ".local", "share", "gi-launcher", "wine"),
+		GameDir:       defaultGameDir,
+		DownloadDir:   filepath.Join(os.Getenv("HOME"), ".cache", "gi-launcher", "downloads"),
+		VersionDir:    filepath.Join(os.Getenv("HOME"), ".local", "share", "gi-launcher", "versions"),
+		VoicePacks:    []string{"zh-cn"},
+		Concurrency:   4,
+		Edition:       "official_cn",
+		ToolsDir:      filepath.Join(os.Getenv("HOME"), ".cache", "gi-launcher", "tools"),
+		WinePrefix:    filepath.Join(os.Getenv("HOME"), ".local", "share", "gi-launcher", "wine"),
+		AutoSaveLogin: false,
 	}
 }
 

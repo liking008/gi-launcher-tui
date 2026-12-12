@@ -216,7 +216,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.launching = false
 		m.launchExited = true
 		m.launchMsg = msg.text
-		return m, nil
+		// Persist the session into the active account record so it survives
+		// version/server switches.
+		return m, m.captureActiveLogin()
 	case launchGameFailedMsg:
 		m.launching = false
 		m.launchMsg = ""

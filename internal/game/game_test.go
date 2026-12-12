@@ -345,3 +345,32 @@ func TestEditionDetectionFromChannel(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanObsoleteKeepsSDKCaches(t *testing.T) {
+	dir := t.TempDir()
+	backupRoot := t.TempDir()
+	data := filepath.Join(dir, edition.OfficialCN.DataFolder)
+	os.MkdirAll(filepath.Join(data, "Persistent"), 0o755)
+	os.MkdirAll(filepath.Join(data, "SDKCaches", "HoYoPass", "X"), 0o755)
+	os.MkdirAll(filepath.Join(data, "StreamingAssets"), 0o755)
+	os.WriteFile(filepath.Join(data, "Persistent", "save.dat"), []byte("save"), 0o644)
+	os.WriteFile(filepath.Join(data, "SDKCaches", "HoYoPass", "X", "HYPass_2"), []byte("session"), 0o644)
+	os.WriteFile(filepath.Join(data, "StreamingAssets", "keep.dat"), []byte("k"), 0o644)
+	os.WriteFile(filepath.Join(data, "StreamingAssets", "old.dat"), []byte("o"), 0o644)
+
+	wanted := map[string]bool{
+		edition.OfficialCN.DataFolder + "/StreamingAssets/keep.dat": true,
+	}
+	if _, err := CleanObsolete(dir, edition.OfficialCN, backupRoot, wanted); err != nil {
+		t.Fatalf("CleanObsolete: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "SDKCaches", "HoYoPass", "X", "HYPass_2")); err != nil {
+		t.Errorf("SDKCaches/HoYoPass session must be preserved: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "Persistent", "save.dat")); err != nil {
+		t.Errorf("Persistent must be preserved: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "StreamingAssets", "old.dat")); !os.IsNotExist(err) {
+		t.Errorf("unwanted file should be moved to obsolete: %v", err)
+	}
+}

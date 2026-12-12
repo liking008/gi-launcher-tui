@@ -59,6 +59,10 @@ func (m *model) updateSettings(msg tea.Msg) tea.Cmd {
 		}
 	case "enter", "e":
 		return m.beginEditPath()
+	case "a":
+		m.cfg.AutoSaveLogin = !m.cfg.AutoSaveLogin
+		_ = m.cfg.Save()
+		return nil
 	case "s":
 		_ = m.cfg.Save()
 		return nil
@@ -127,9 +131,14 @@ func (m *model) viewSettings() string {
 
 	b.WriteString("\n并发数: " + infoStyle(fmt.Sprint(m.cfg.Concurrency)) + "\n")
 	b.WriteString("语音包: " + infoStyle(strings.Join(m.cfg.VoicePacks, ", ")) + "\n")
+	autoSave := "关"
+	if m.cfg.AutoSaveLogin {
+		autoSave = "开"
+	}
+	b.WriteString("自动保存登录: " + accentStyle(autoSave) + "  " + hintStyle("(按 a 切换)") + "\n")
 	if m.err != nil {
 		b.WriteString("\n" + errStyle(m.err.Error()) + "\n")
 	}
-	b.WriteString("\n" + hintStyle("enter 编辑所选路径 · s 保存 · esc 返回"))
+	b.WriteString("\n" + hintStyle("enter 编辑所选路径 · a 切换自动保存登录 · s 保存 · esc 返回"))
 	return lipglossBox(m.width, titleStyle("设置")+"\n\n"+b.String())
 }
